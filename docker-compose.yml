@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  extractor:
+    build: .
+    image: bank-statement-extractor:latest
+    container_name: bank-statement-extractor
+    volumes:
+      # Mount current directory so the container can access your PDF files
+      - .:/data
+    # Override command - you'll specify the PDF file when running
+    # Example: docker-compose run --rm extractor statement.pdf
+    stdin_open: true
+    tty: true
