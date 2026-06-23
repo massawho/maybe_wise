@@ -99,6 +99,28 @@ Transactions are automatically categorized into:
 - Meal (Food while traveling)
 - Transportation (Airport transfers, local transport)
 
+## Budget Tracker Template
+
+In addition to the extractor, `create_budget_tracker.py` generates a
+`Budget_Tracker.xlsx` workbook designed to track and budget the extracted
+transactions (ready to upload to Google Sheets).
+
+```bash
+python create_budget_tracker.py
+```
+
+The generated workbook includes:
+
+- **Categories** - master category/subcategory list used for dropdown validation
+- **Budget** - monthly per-category targets
+- **Per-account sheets** - separate transaction sheets (Maybank, Bigpay, Wise, Cash) for easy CSV import
+- **All Transactions** - combined view across accounts
+- **Dashboard** - overview and metrics
+- **Import Instructions** - how to load the extracted CSVs
+
+It uses signed amounts (no separate type column) and subcategory-driven
+category auto-fill rather than manual category entry.
+
 ## How It Works
 
 1. **PDF Parsing**: Uses `pdfplumber` to extract tables from the PDF
@@ -163,6 +185,7 @@ If your PDF is a scanned image rather than text, you'll need OCR. Consider:
 ```
 .
 ├── extract.py           # Main extraction script
+├── create_budget_tracker.py  # Budget tracker spreadsheet generator
 ├── requirements.txt     # Python dependencies
 ├── Dockerfile          # Container definition
 ├── docker-compose.yml  # Easy orchestration
