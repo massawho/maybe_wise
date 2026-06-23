@@ -231,7 +231,7 @@ python extract.py your-statement.pdf
 
 ## License
 
-This tool is provided as-is for personal use. Use at your own discretion.
+Released under the [MIT License](LICENSE).
 
 ## Contributing
 
