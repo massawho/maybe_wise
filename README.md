@@ -135,28 +135,40 @@ category auto-fill rather than manual category entry.
 
 ## Customizing Categories
 
-To customize the categorization rules, edit `extract.py` and modify the `self.category_rules` dictionary (around line 26):
+Categorization rules live in a JSON config file, **not** in the source code, so
+your personal data (names, merchants, addresses) is never committed.
 
-```python
-self.category_rules = {
-    'Digital Services': [
-        'spotify', 'netflix', 'steam', # Add your keywords here
-    ],
-    'Groceries': [
-        'kk super mart', 'familymart', # Add your stores
-    ],
-    # Add new categories:
-    'Education': [
-        'udemy', 'coursera', 'university'
-    ],
-}
-```
+1. Copy the template to your local, gitignored config:
+
+   ```bash
+   cp config.example.json config.json
+   ```
+
+2. Edit `config.json`. It has four sections:
+
+   ```json
+   {
+     "category_rules": {
+       "Digital Services": ["spotify", "netflix", "steam"],
+       "Groceries": ["your local store", "familymart"]
+     },
+     "noise_patterns": ["your account holder name here", "your address line"],
+     "payee_aliases": [{ "match": "MAXIS", "replace": "Maxis" }],
+     "brand_names": { "spotify": "Spotify" }
+   }
+   ```
+
+   - **category_rules** — keyword → category mapping
+   - **noise_patterns** — header/footer/PII lines to strip from descriptions
+   - **payee_aliases** — substring → clean payee name (applied before title-casing)
+   - **brand_names** — keyword → canonical brand casing
 
 **Tips:**
-- Keywords are case-insensitive
-- Matches anywhere in the description
+- `config.json` is gitignored — put real names/merchants/addresses there only
+- Keywords are case-insensitive and match anywhere in the description
 - First match wins (order matters!)
-- Rebuild with `docker-compose build` after changes
+- If `config.json` is absent the tool falls back to `config.example.json`
+- You can also point at a specific file: `extract.py statement.pdf --config myrules.json`
 
 ## Troubleshooting
 
@@ -190,6 +202,8 @@ If your PDF is a scanned image rather than text, you'll need OCR. Consider:
 .
 ├── extract.py           # Main extraction script
 ├── create_budget_tracker.py  # Budget tracker spreadsheet generator
+├── config.example.json  # Generic categorization rules template (committed)
+├── config.json          # Your personal rules (gitignored, create from example)
 ├── requirements.txt     # Python dependencies
 ├── Dockerfile          # Container definition
 ├── docker-compose.yml  # Easy orchestration

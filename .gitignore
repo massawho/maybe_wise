@@ -4,6 +4,9 @@
 *.xlsx
 *.xls
 
+# Personal categorization rules (names, merchants, addresses) - NEVER commit
+config.json
+
 # Python
 __pycache__/
 *.py[cod]

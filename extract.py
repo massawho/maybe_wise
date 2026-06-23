@@ -11,75 +11,53 @@ import pandas as pd
 import re
 import sys
 import csv
+import json
 from pathlib import Path
 import argparse
 
 
+def load_config(config_path=None):
+    """
+    Load categorization rules from a JSON config file.
+
+    Personal data (names, merchants, address fragments) lives in a gitignored
+    config.json so it never gets committed. Search order:
+      1. explicit --config path
+      2. config.json in the current working directory (e.g. a Docker mount)
+      3. config.json next to this script
+      4. config.example.json next to this script (generic fallback)
+    """
+    here = Path(__file__).resolve().parent
+    candidates = []
+    if config_path:
+        candidates.append(Path(config_path))
+    candidates.append(Path.cwd() / 'config.json')
+    candidates.append(here / 'config.json')
+    candidates.append(here / 'config.example.json')
+
+    for candidate in candidates:
+        if candidate.exists():
+            with open(candidate, encoding='utf-8') as f:
+                return json.load(f), candidate
+
+    raise FileNotFoundError(
+        "No config file found. Copy config.example.json to config.json "
+        "or pass --config <path>."
+    )
+
+
 class MaybankStatementExtractor:
-    def __init__(self, pdf_path, output_path=None, travel_mode=False):
+    def __init__(self, pdf_path, config, output_path=None, travel_mode=None):
         self.pdf_path = Path(pdf_path)
         self.output_path = output_path or self.pdf_path.with_suffix('.csv')
         self.transactions = []
-        self.travel_mode = travel_mode
+        self.travel_mode = config.get('travel_mode', False) if travel_mode is None else travel_mode
 
-        # Category rules - customize these as needed
-        self.category_rules = {
-            # Regular spending categories
-            'Digital Services': [
-                'spotify', 'netflix', 'classpass', 'aws', 'steam', 'bookmyshow',
-                'wise payments', 'razorpay', 'maxis'
-            ],
-            'Dine Out': [
-                'tastebud', 'burger king', 'myburgerlab', 'christine',
-                'cabana', 'robataya', 'jeju bingsu', 'heytea', 'myburgerlab',
-                'hometown hainan', 'kin rai dee', 'the barn', 'dip n dip'
-            ],
-            'Diving': [
-                'bjb scuba', 'scubatex', 'scuba', 'dive', 'diving'
-            ],
-            'Gaming': [
-                'steam', 'steamgames'
-            ],
-            'Groceries': [
-                'kk super mart', 'familymart', 'watson', '99 speedmart',
-                'jaya grocer', 'hyeong jin mart', 'bilabila mart', 'aman mini mart'
-            ],
-            'Hobbies': [
-                'f45', 'camp five', 'viewnet computer'
-            ],
-            'Housing': [
-                'redacted payee', 'air selangor', 'timedotcom', 'time dotcom',
-                'tenaga nasional', 'mtrustee', 'maxis'
-            ],
-            'Medical': [
-                'klinik', 'mediviron', 'caring pharmacy', 'pharmacy'
-            ],
-            'Personal Care': [
-                'huuk barbershop', 'barbershop'
-            ],
-            'Socialising': [
-                'taps beer', 'brussels', 'beer', 'bar', 'peko peko'
-            ],
-            'Transportation': [
-                'petron', 'shell', 'express rail', 'putrajaya sentral',
-                'motorcyc', 'parking'
-            ],
-            'Transfer': [
-                'bigpay'
-            ],
-
-            # Travel categories (used when travel_mode=True)
-            'Activities': [
-                'zoo', 'park', 'museum', 'aquarium', 'theme park', 'bookmyshow',
-                'oc sunway', 'isetan', 'kamikaze'
-            ],
-            'Accommodation': [
-                'hotel', 'hostel', 'airbnb', 'booking'
-            ],
-            'Flights': [
-                'airasia', 'malindo', 'malaysia airlines', 'flight'
-            ],
-        }
+        # Categorization rules loaded from config (keeps personal data out of source)
+        self.category_rules = config.get('category_rules', {})
+        self.noise_patterns = config.get('noise_patterns', [])
+        self.payee_aliases = config.get('payee_aliases', [])
+        self.brand_names = config.get('brand_names', {})
 
     def _categorize_transaction(self, description):
         """
@@ -221,48 +199,7 @@ class MaybankStatementExtractor:
     def _is_noise(self, text):
         """Check if text is header, footer, or other noise"""
         text_lower = text.lower()
-
-        noise_patterns = [
-            'beginning balance',
-            'ending balance',
-            'total credit',
-            'total debit',
-            'entry date',
-            'transaction description',
-            'transaction amount',
-            'statement balance',
-            'tarikh masuk',
-            'butir urusniaga',
-            'jumlah urusniaga',
-            'baki penyata',
-            'protected by pidm',
-            'malayan banking',
-            'account number',
-            'statement date',
-            'nombor akaun',
-            'muka/',
-            'page :',
-            '進支',
-            '戶口',
-            'perhation',
-            'semua maklumat',
-            'tempoh 21 hari',
-            'all items and balances',
-            'sila beritahu kami',
-            'please notify',
-            'kuala lumpur, malaysia',
-            '14th floor',
-            'menara maybank',
-            'jalan tun perak',
-            'jalan tun razak',
-            'bangsar south',
-            'tower a',
-            'redacted unit',
-            'redacted account holder',
-            'savings account',
-        ]
-
-        return any(pattern in text_lower for pattern in noise_patterns)
+        return any(pattern.lower() in text_lower for pattern in self.noise_patterns)
 
     def _extract_payee(self, description):
         """
@@ -341,7 +278,7 @@ class MaybankStatementExtractor:
         elif 'TRANSFER FROM A/C' in desc_upper:
             match = re.search(r'A/C\s+(.+?)\s*\*', description, re.IGNORECASE)
             if not match:
-                # No asterisk - stop at reference starting with uppercase then lowercase (e.g., "Sender") or 9+ digit numeric reference
+                # No asterisk - stop at reference starting with uppercase then lowercase (e.g., a sender note) or 9+ digit numeric reference
                 match = re.search(r'A/C\s+(.+?)(?:\s+[A-Z][a-z]{2,}|\s+\d{9,}|$)', description)
             if match:
                 payee = match.group(1).strip()
@@ -436,29 +373,22 @@ class MaybankStatementExtractor:
         # Clean up spacing
         payee = ' '.join(payee.split())
 
-        # Special cases: simplify specific merchant names
-        if 'MAXIS' in payee.upper():
-            payee = "Maxis"
-        elif 'REDACTED ACCOUNT HOLDER' in payee.upper():
-            payee = "Bigpay"
+        # Special cases: simplify specific merchant names (from config)
+        payee_upper = payee.upper()
+        for alias in self.payee_aliases:
+            if alias.get('match', '').upper() in payee_upper:
+                payee = alias.get('replace', payee)
+                break
 
         # Title case for better readability
         payee = payee.title()
 
-        # Special handling for known brands (keep proper casing)
+        # Special handling for known brands (keep proper casing, from config)
         payee_lower = payee.lower()
-        if 'spotify' in payee_lower:
-            payee = 'Spotify'
-        elif 'netflix' in payee_lower:
-            payee = 'Netflix'
-        elif 'steam' in payee_lower or 'steamgames' in payee_lower:
-            payee = 'Steam'
-        elif 'classpass' in payee_lower:
-            payee = 'Classpass'
-        elif 'shopee' in payee_lower:
-            payee = 'Shopee'
-        elif 'wise payments' in payee_lower or 'wise payment' in payee_lower:
-            payee = 'Wise'
+        for keyword, brand in self.brand_names.items():
+            if keyword.lower() in payee_lower:
+                payee = brand
+                break
 
         return payee if payee else description
 
@@ -553,6 +483,7 @@ Examples:
 
     parser.add_argument('pdf_file', help='Path to the PDF bank statement')
     parser.add_argument('-o', '--output', help='Output CSV file path (default: same name as PDF)')
+    parser.add_argument('-c', '--config', help='Path to categorization config JSON (default: config.json, falling back to config.example.json)')
 
     args = parser.parse_args()
 
@@ -562,8 +493,16 @@ Examples:
         print(f"❌ Error: PDF file not found: {pdf_path}", file=sys.stderr)
         sys.exit(1)
 
+    # Load categorization config
+    try:
+        config, config_path = load_config(args.config)
+        print(f"⚙️  Loaded config: {config_path}")
+    except (FileNotFoundError, json.JSONDecodeError) as e:
+        print(f"❌ Error loading config: {e}", file=sys.stderr)
+        sys.exit(1)
+
     # Run extraction
-    extractor = MaybankStatementExtractor(pdf_path, args.output)
+    extractor = MaybankStatementExtractor(pdf_path, config, args.output)
     success = extractor.run()
 
     sys.exit(0 if success else 1)

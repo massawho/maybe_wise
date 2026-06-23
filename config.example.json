@@ -1,0 +1,48 @@
+{
+  "_comment": "Copy this file to config.json and replace the example values with your own. config.json is gitignored and never committed, so put real names, merchants, and addresses there only.",
+  "travel_mode": false,
+  "category_rules": {
+    "Digital Services": ["spotify", "netflix", "steam", "aws"],
+    "Dine Out": ["restaurant", "cafe", "burger", "coffee"],
+    "Groceries": ["supermart", "grocer", "mini mart", "speedmart"],
+    "Housing": ["rent", "utilities", "electric", "water", "internet"],
+    "Medical": ["klinik", "pharmacy", "clinic"],
+    "Transportation": ["petrol", "fuel", "parking", "toll", "grab"],
+    "Transfer": ["transfer"],
+    "Accommodation": ["hotel", "hostel", "airbnb", "booking"],
+    "Flights": ["airasia", "airlines", "flight"]
+  },
+  "noise_patterns": [
+    "beginning balance",
+    "ending balance",
+    "total credit",
+    "total debit",
+    "entry date",
+    "transaction description",
+    "transaction amount",
+    "statement balance",
+    "tarikh masuk",
+    "butir urusniaga",
+    "jumlah urusniaga",
+    "baki penyata",
+    "protected by pidm",
+    "malayan banking",
+    "account number",
+    "statement date",
+    "nombor akaun",
+    "page :",
+    "your account holder name here",
+    "your home address line here"
+  ],
+  "payee_aliases": [
+    { "match": "MAXIS", "replace": "Maxis" },
+    { "match": "YOUR NAME ON E-WALLET TOPUPS", "replace": "MyWallet" }
+  ],
+  "brand_names": {
+    "spotify": "Spotify",
+    "netflix": "Netflix",
+    "steam": "Steam",
+    "shopee": "Shopee",
+    "wise payment": "Wise"
+  }
+}

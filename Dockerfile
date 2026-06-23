@@ -18,6 +18,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY extract.py .
 COPY create_budget_tracker.py .
 
+# Copy the generic config template (real config.json is mounted at runtime)
+COPY config.example.json .
+
 # Make scripts executable
 RUN chmod +x extract.py create_budget_tracker.py
 
