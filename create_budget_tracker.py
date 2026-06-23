@@ -387,7 +387,7 @@ def main():
     create_dashboard_sheet(wb)
     create_import_instructions_sheet(wb)
     
-    wb.save('/app/Budget_Tracker.xlsx')
+    wb.save('Budget_Tracker.xlsx')
     print("=" * 50)
     print("\n✅ Budget_Tracker.xlsx created successfully!")
     print("\n📋 What's included:")

@@ -106,6 +106,10 @@ In addition to the extractor, `create_budget_tracker.py` generates a
 transactions (ready to upload to Google Sheets).
 
 ```bash
+# Via Docker (writes Budget_Tracker.xlsx to the current directory):
+docker-compose run --rm --entrypoint python extractor /app/create_budget_tracker.py
+
+# Or directly with Python:
 python create_budget_tracker.py
 ```
 

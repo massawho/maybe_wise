@@ -14,11 +14,12 @@ COPY requirements.txt .
 # Install Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy the extraction script
+# Copy the extraction and budget tracker scripts
 COPY extract.py .
+COPY create_budget_tracker.py .
 
-# Make script executable
-RUN chmod +x extract.py
+# Make scripts executable
+RUN chmod +x extract.py create_budget_tracker.py
 
 # Create directories for input/output
 RUN mkdir -p /data
