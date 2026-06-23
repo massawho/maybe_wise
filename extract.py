@@ -120,6 +120,15 @@ class MaybankStatementExtractor:
         lines = text.split('\n')
         current_transaction = None
 
+        # NOTE: Known limitation - transactions split across page boundaries
+        # Sometimes a transaction at the end of a page has only the pattern keyword
+        # (e.g., "SALE DEBIT", "PAYMENT VIA MYDEBIT", "SVG GIRO CR") and the merchant
+        # name appears on the next page. These will be extracted as incomplete transactions
+        # with the pattern as the payee. They can be identified by:
+        # - Payee names like "Sale Debit", "Payment Via Mydebit", "Svg Giro Cr"
+        # - Correct amount is preserved
+        # - You can manually match them with continuation text if needed
+
         for line_num, line in enumerate(lines):
             line = line.strip()
             if not line:
@@ -278,20 +287,30 @@ class MaybankStatementExtractor:
                     payee = match.group(1).strip()
 
         # Pattern 2: FPX PAYMENT FR A/
-        # Format: "FPX PAYMENT FR A/ [ref]* [PAYEE] [ref_number]" or "FPX PAYMENT FR A/ [PAYEE]"
+        # Format: "FPX PAYMENT FR A/ [ID]* [COMPANY]" or "FPX PAYMENT FR A/ [COMPANY]"
+        # Extract what's between "FPX PAYMENT FR A/" and end keywords
         elif 'FPX PAYMENT FR A/' in desc_upper:
-            # Try with asterisk first
-            match = re.search(r'\*\s*([A-Za-z\s&.()\-]+?)(?:\s+\d{10,}|\s*$)', description, re.IGNORECASE)
+            # Extract everything after "FPX PAYMENT FR A/"
+            match = re.search(r'FPX PAYMENT FR A/\s+(.+?)$', description, re.IGNORECASE)
             if match:
-                payee = match.group(1).strip()
-            else:
-                # No asterisk - extract everything after "FPX PAYMENT FR A/"
-                match = re.search(r'FPX PAYMENT FR A/\s+(.+?)$', description, re.IGNORECASE)
-                if match:
-                    payee = match.group(1).strip()
-                    # Special case: remove reference codes at start if they're followed by a space and company name
-                    # Pattern: long alphanumeric code followed by space and letters (e.g., "20250821M0000041861 Shopee")
-                    payee = re.sub(r'^[A-Z0-9]{15,}\s+(.+)', r'\1', payee)
+                full_text = match.group(1).strip()
+
+                # Remove payment gateway suffixes that appear at the end (not company names)
+                end_keywords = [
+                    'DUITNOW ONLINE BANKI',
+                ]
+
+                payee = full_text
+                # Remove end keywords if found
+                for keyword in end_keywords:
+                    if keyword in full_text.upper():
+                        # Extract everything before the keyword
+                        parts = re.split(re.escape(keyword), full_text, flags=re.IGNORECASE)
+                        payee = parts[0].strip()
+                        break
+
+                # Clean up: remove trailing asterisk and spaces
+                payee = re.sub(r'\s*\*\s*$', '', payee)
 
         # Pattern 3: IBK FUND TFR FR A/C (debits/transfers out)
         # Format: "IBK FUND TFR FR A/C [PAYEE]* [reference]" or "IBK FUND TFR FR A/C [PAYEE] [reference]"
@@ -438,6 +457,8 @@ class MaybankStatementExtractor:
             payee = 'Classpass'
         elif 'shopee' in payee_lower:
             payee = 'Shopee'
+        elif 'wise payments' in payee_lower or 'wise payment' in payee_lower:
+            payee = 'Wise'
 
         return payee if payee else description
 
